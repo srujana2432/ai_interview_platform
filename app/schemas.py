@@ -53,3 +53,53 @@ class TokenResponse(BaseModel):
 
 class MessageResponse(BaseModel):
     message: str
+
+
+# ---------------------------------------------------------------------------
+# Onboarding: Category + Experience
+# ---------------------------------------------------------------------------
+VALID_CATEGORIES = [
+    "python_developer",
+    "data_engineer",
+    "ai_engineer",
+    "backend_developer",
+    "fullstack_python_developer",
+]
+
+
+class ProfileRequest(BaseModel):
+    category: str = Field(description="One of: " + ", ".join(VALID_CATEGORIES))
+    years_experience: int = Field(ge=0, le=50)
+
+    @field_validator("category")
+    @classmethod
+    def valid_category(cls, v: str) -> str:
+        if v not in VALID_CATEGORIES:
+            raise ValueError(f"category must be one of: {', '.join(VALID_CATEGORIES)}")
+        return v
+
+
+class ProfileResponse(BaseModel):
+    category: str
+    category_label: str
+    years_experience: int
+    level: str
+
+
+# ---------------------------------------------------------------------------
+# Onboarding: Skills
+# ---------------------------------------------------------------------------
+class SkillTaxonomyResponse(BaseModel):
+    category: str
+    sections: dict[str, list[str]]
+
+
+class ManualSkillsRequest(BaseModel):
+    skills: list[str] = Field(min_length=1)
+
+
+class SkillProfileResponse(BaseModel):
+    source: str
+    skills: list[str]
+    resume_filename: str | None = None
+    resume_summary: str | None = None
