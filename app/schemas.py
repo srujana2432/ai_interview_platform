@@ -103,3 +103,83 @@ class SkillProfileResponse(BaseModel):
     skills: list[str]
     resume_filename: str | None = None
     resume_summary: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Interview
+# ---------------------------------------------------------------------------
+VALID_DURATIONS = [15, 30, 45]
+VALID_AVATARS = ["boy", "girl"]
+
+
+class CreateInterviewRequest(BaseModel):
+    duration_minutes: int
+    avatar_gender: str
+
+    @field_validator("duration_minutes")
+    @classmethod
+    def valid_duration(cls, v: int) -> int:
+        if v not in VALID_DURATIONS:
+            raise ValueError(f"duration_minutes must be one of: {VALID_DURATIONS}")
+        return v
+
+    @field_validator("avatar_gender")
+    @classmethod
+    def valid_avatar(cls, v: str) -> str:
+        if v not in VALID_AVATARS:
+            raise ValueError(f"avatar_gender must be one of: {VALID_AVATARS}")
+        return v
+
+
+class QuestionOut(BaseModel):
+    question_id: str
+    question_text: str
+    question_type: str
+    order_index: int
+
+
+class InterviewStateResponse(BaseModel):
+    interview_id: str
+    status: str
+    duration_minutes: int
+    avatar_gender: str
+    minutes_elapsed: float
+    minutes_remaining: float
+    current_question: QuestionOut | None = None
+    interview_complete: bool = False
+
+
+class SubmitAnswerRequest(BaseModel):
+    question_id: str
+    transcript_text: str = Field(min_length=1)
+
+
+class SubmitCodeRequest(BaseModel):
+    question_id: str
+    code_text: str = Field(min_length=1)
+    language: str = "python"
+
+
+class TranscriptItem(BaseModel):
+    order_index: int
+    question_type: str
+    question_text: str
+    answer_text: str | None
+    code_text: str | None = None
+
+
+class InterviewSummaryResponse(BaseModel):
+    interview_id: str
+    status: str
+    category: str
+    level: str
+    duration_minutes: int
+    transcript: list[TranscriptItem]
+
+
+class FeedbackResponse(BaseModel):
+    interview_id: str
+    rating: int
+    summary: str
+    strengths: str
+    improvements: str

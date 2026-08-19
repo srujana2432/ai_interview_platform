@@ -5,6 +5,7 @@ from app.database import Base, engine
 from app.routers import auth as auth_router
 from app.routers import profile as profile_router
 from app.routers import skills as skills_router
+from app.routers import interview as interview_router
 from app.dependencies import get_current_user
 from app import models
 
@@ -23,6 +24,7 @@ app.add_middleware(
 app.include_router(auth_router.router)
 app.include_router(profile_router.router)
 app.include_router(skills_router.router)
+app.include_router(interview_router.router)
 
 
 @app.get("/")
