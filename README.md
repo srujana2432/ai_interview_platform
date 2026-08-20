@@ -1,167 +1,64 @@
-# AI Interview Platform — Auth Module (Phase 1)
+# Testing the AI Interview Platform Backend
 
-Fully working, tested FastAPI backend for Register / OTP-verify / Login / OTP-login (forgot password).
-
-## What's included
-- Register with **name, email (must be @gmail.com), password**
-- OTP sent to email on registration (6-digit, 5-min expiry)
-- Verify OTP → activates account → returns JWT
-- Login with email + password
-- **Forgot password flow**: login via OTP instead of password
-  - `POST /auth/login/otp/request` → sends OTP to the registered email
-  - `POST /auth/login/otp/verify` → verify OTP → returns JWT
-- Resend OTP endpoint
-- Protected route example (`GET /me`) using the JWT
-
-## Run it locally
+Three ways to test, from easiest to most thorough. Your backend must be running first:
 
 ```bash
 cd ai-interview-backend
-python3 -m venv venv
-source venv/bin/activate        # on Windows: venv\Scripts\activate
-pip install -r requirements.txt
+venv\Scripts\activate          # or: source venv/bin/activate (Mac/Linux)
 uvicorn app.main:app --reload --port 8000
 ```
 
-Server runs at http://localhost:8000
-Interactive API docs (Swagger UI) at **http://localhost:8000/docs** — you can test every
-endpoint from the browser without writing any curl commands.
+## Option 1: Swagger UI (easiest, no setup, in your browser)
 
-## Email / OTP behavior
+Open **http://localhost:8000/docs**
 
-By default, no SMTP credentials are configured, so OTP codes are **printed to the
-terminal/console** (clearly marked `[DEV MODE]`) instead of emailed — this lets you test
-the entire flow immediately with zero setup.
+Every endpoint is listed and clickable. Order matters (each step needs the previous
+one's output):
 
-To send real emails, set these environment variables before starting the server
-(Gmail example, using an [App Password](https://myaccount.google.com/apppasswords)):
+1. `POST /auth/register` → click "Try it out", fill in a `@gmail.com` email, Execute
+2. Check your **uvicorn terminal window** — the OTP is printed there (dev mode, no real email sent unless you configured SMTP)
+3. `POST /auth/verify-otp` → paste the email + OTP → Execute → copy the `access_token` from the response
+4. Click the **🔒 Authorize** button at the top of the page → paste the token → Authorize
+   (now every subsequent request in the docs UI automatically includes it)
+5. `POST /profile/category-experience` → pick a category, e.g. `python_developer`, years e.g. `2`
+6. `GET /skills/taxonomy` → see the skill checklist for that category
+7. `POST /skills/manual` → pick a few skills from what you saw
+8. `POST /interview/create` → duration `15`, avatar `girl` or `boy` → copy the `interview_id` and the `question_id` from the response
+9. `POST /interview/{interview_id}/answer` → paste the `question_id`, write any `transcript_text` → repeat with each new `question_id` you get back
+10. `POST /interview/{interview_id}/end` → see your feedback (rating, summary, strengths, improvements)
+11. `GET /interview/history/all` → see it listed on your "dashboard"
 
-```bash
-export SMTP_HOST=smtp.gmail.com
-export SMTP_PORT=587
-export SMTP_USER=youraddress@gmail.com
-export SMTP_PASSWORD=your-16-char-app-password
-export SMTP_FROM=youraddress@gmail.com
-```
-
-## Database — PostgreSQL setup (recommended)
-
-By default this runs on SQLite with zero setup. To use PostgreSQL instead:
+## Option 2: Automated Python script (fastest, one command)
 
 ```bash
-# 1. Create the database + user (run once, via psql)
-psql -U postgres <<SQL
-CREATE DATABASE ai_interview_db;
-CREATE USER ai_interview_user WITH PASSWORD 'change_this_password';
-GRANT ALL PRIVILEGES ON DATABASE ai_interview_db TO ai_interview_user;
-SQL
-
-# On Postgres 15+, also run this (schema ownership requirement):
-psql -U postgres -d ai_interview_db -c "GRANT ALL ON SCHEMA public TO ai_interview_user;"
+pip install requests
+python test_backend.py
 ```
 
-```bash
-# 2. Copy the env template and set your DB URL
-cp .env.example .env
-```
+This runs the entire flow above automatically — register, OTP verify, login, profile,
+skills, a full interview (including a coding question), feedback, and dashboard history
+— with pass/fail checks printed at each step. It'll pause once and ask you to paste the
+OTP from your server terminal (since real OTP delivery needs SMTP configured).
 
-In `.env`, set:
-```
-DATABASE_URL=postgresql://ai_interview_user:change_this_password@localhost:5432/ai_interview_db
-```
+Edit `BASE_URL` at the top of the script if your backend isn't on `localhost:8000`.
 
-**Database name**: `ai_interview_db`
+## Option 3: Postman collection (if you prefer a GUI + saved requests)
 
-The app auto-loads `.env` on startup (via `python-dotenv`), so no manual `export` needed.
-Run the server as usual (`uvicorn app.main:app --reload --port 8000`) — tables are
-created automatically in Postgres on first run, same as with SQLite.
+Import `AI_Interview_Platform.postman_collection.json` into Postman
+(File → Import). It's pre-organized into Auth → Onboarding → Interview folders, with
+a `token` variable that auto-fills after you run "Verify OTP" or "Login" — you won't
+need to manually copy the token between requests. You will still need to manually copy
+`question_id` values from responses into the next request's body, same as in Swagger.
 
-*(This exact setup was tested end-to-end during development — register → OTP verify →
-profile creation — and confirmed the data lands correctly in the Postgres tables.)*
+## What "working correctly" looks like
 
-## Database
+- Non-`@gmail.com` emails get rejected at registration
+- Wrong OTP is rejected; correct OTP returns a token
+- 2 years experience → `"level": "junior"` (0 → fresher, 1-3 → junior, 4+ → senior)
+- Every interview question is different from the last (no repeats in one session)
+- After a few verbal answers, one coding question appears (never more than one)
+- `POST .../end` always returns a rating out of 5 with written feedback
+- `GET /interview/history/all` shows every interview you've done, newest first
 
-Uses SQLite by default (`interview_platform.db`, auto-created on first run) — zero
-config needed for local dev. See the PostgreSQL section above to switch.
-
-## Security notes for production
-- Change `JWT_SECRET_KEY` env var to a long random secret.
-- Restrict CORS `allow_origins` in `app/main.py` to your actual frontend domain.
-- Put this behind HTTPS.
-- Consider rate-limiting `/auth/register`, `/auth/login`, and OTP endpoints to prevent abuse.
-
-## Endpoints reference
-
-| Method | Path | Purpose |
-|---|---|---|
-| POST | `/auth/register` | Create account, sends OTP |
-| POST | `/auth/verify-otp` | Verify registration OTP → returns JWT |
-| POST | `/auth/resend-otp` | Resend OTP (`purpose`: `register` or `login`) |
-| POST | `/auth/login` | Email + password login |
-| POST | `/auth/login/otp/request` | Request OTP for OTP-based login |
-| POST | `/auth/login/otp/verify` | Verify OTP → returns JWT |
-| GET | `/me` | Example protected route (requires `Authorization: Bearer <token>`) |
-
-## Tested flows (all passing)
-1. Register with valid `@gmail.com` → OTP issued ✅
-2. Register with non-gmail email → rejected with clear error ✅
-3. Verify with wrong OTP → rejected ✅
-4. Verify with correct OTP → account activated, JWT returned ✅
-5. Login with correct password → JWT returned ✅
-6. Login with wrong password → rejected ✅
-7. Forgot-password OTP login (request → verify) → JWT returned ✅
-8. Protected `/me` route with JWT → returns user profile ✅
-
----
-
-# Phase 2: Onboarding Module (Category, Experience, Skills, Resume)
-
-Everything below requires a valid JWT from Phase 1 (register/login), sent as
-`Authorization: Bearer <token>`.
-
-## What's included
-- **Category selection**: `GET /profile/categories` returns the 5 options (Python
-  Developer, Data Engineer, AI Engineer, Backend Developer, Full-Stack Python Developer)
-- **Experience**: user submits years (0-50); backend auto-computes level:
-  - `0` → Fresher
-  - `1-3` → Junior
-  - `4+` → Senior
-- **Skills taxonomy**: `GET /skills/taxonomy` returns a category-specific checklist
-  (languages, frameworks, databases, libraries, AI/ML concepts, Git/GitHub, etc. -
-  editable in `app/skill_taxonomy.py`, single source of truth)
-- **Manual skill selection**: `POST /skills/manual` saves the user's chosen skills
-- **Resume upload** (alternative to manual selection): `POST /skills/resume` accepts a
-  `.pdf` or `.docx` file, extracts text, auto-detects skills by matching against the
-  same taxonomy, generates a short summary, and stores the file locally
-  (`uploaded_resumes/` folder - swap `app/file_storage.py` for S3/GCS in production)
-
-## New endpoints
-
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/profile/categories` | List category options |
-| POST | `/profile/category-experience` | Save category + years → auto level |
-| GET | `/profile/me` | Get current user's profile |
-| GET | `/skills/taxonomy` | Get skill checklist for user's category |
-| POST | `/skills/manual` | Save manually selected skills |
-| POST | `/skills/resume` | Upload resume (multipart file) → auto-detected skills |
-| GET | `/skills/me` | Get current user's saved skill profile |
-
-## Resume parsing notes
-- Works fully offline via keyword-matching against the skill taxonomy - no API key needed.
-- `app/resume_utils.py` has a `summarize_resume_with_llm()` stub ready to wire up a real
-  Claude API call (set `ANTHROPIC_API_KEY` env var) for a much richer summary once you
-  want smarter resume understanding - the code comment shows exactly where that call goes.
-
-## Tested flows (all passing)
-1. Category + experience (e.g. 2 years, AI Engineer) → correctly mapped to "junior" ✅
-2. Skill taxonomy returned matches the selected category (AI Engineer → ML frameworks, GenAI concepts, etc.) ✅
-3. Manual skill selection saved and retrieved correctly ✅
-4. Resume (.docx) uploaded → 16 relevant skills auto-detected + summary generated ✅
-5. Wrong file type (.txt) upload → rejected with clear error ✅
-6. Skills endpoints blocked until category/experience is set first ✅
-
----
-**Next phase**: Interview setup (duration + avatar selection, camera/mic check) and the
-AI question-engine (the core dynamic, non-repeating interview logic). Let me know when
-you're ready to move to that.
+If anything doesn't match this, that's a bug — tell me what you did and what happened
+instead, and I'll fix it.

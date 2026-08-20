@@ -1,0 +1,253 @@
+{
+  "info": {
+    "name": "AI Interview Platform - Backend",
+    "description": "Import into Postman. Set the 'base_url' and 'token' collection variables (token gets filled in automatically after Verify OTP / Login).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "token", "value": "" },
+    { "key": "email", "value": "you.test@gmail.com" },
+    { "key": "interview_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"{{email}}\",\n  \"password\": \"testpass123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify OTP (paste OTP from server terminal)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.collectionVariables.set('token', data.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/auth/verify-otp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"otp\": \"PASTE_OTP_HERE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (password)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.collectionVariables.set('token', data.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"testpass123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get current user (/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Onboarding",
+      "item": [
+        {
+          "name": "List categories",
+          "request": { "method": "GET", "url": "{{base_url}}/profile/categories" }
+        },
+        {
+          "name": "Set category + experience",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/profile/category-experience",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"python_developer\",\n  \"years_experience\": 2\n}"
+            }
+          }
+        },
+        {
+          "name": "Get skill taxonomy",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/skills/taxonomy"
+          }
+        },
+        {
+          "name": "Save manual skills",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/skills/manual",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skills\": [\"Python\", \"FastAPI\", \"PostgreSQL\", \"Git\"]\n}"
+            }
+          }
+        },
+        {
+          "name": "Upload resume (form-data, key='file')",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/skills/resume",
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "file", "type": "file", "src": "" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Interview",
+      "item": [
+        {
+          "name": "Create interview",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.collectionVariables.set('interview_id', data.interview_id);",
+                  "  console.log('Question:', data.current_question);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/interview/create",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"duration_minutes\": 15,\n  \"avatar_gender\": \"girl\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Submit answer (copy question_id from previous response)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/interview/{{interview_id}}/answer",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_id\": \"PASTE_QUESTION_ID_HERE\",\n  \"transcript_text\": \"My answer to this question.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Submit code (for coding questions)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/interview/{{interview_id}}/code",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_id\": \"PASTE_QUESTION_ID_HERE\",\n  \"code_text\": \"def solve():\\n    pass\",\n  \"language\": \"python\"\n}"
+            }
+          }
+        },
+        {
+          "name": "End interview -> get feedback",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/interview/{{interview_id}}/end"
+          }
+        },
+        {
+          "name": "Get interview state",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/interview/{{interview_id}}"
+          }
+        },
+        {
+          "name": "Get transcript summary",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/interview/{{interview_id}}/summary"
+          }
+        },
+        {
+          "name": "Get feedback",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/interview/{{interview_id}}/feedback"
+          }
+        },
+        {
+          "name": "Get dashboard history",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/interview/history/all"
+          }
+        }
+      ]
+    }
+  ]
+}
