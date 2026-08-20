@@ -183,3 +183,12 @@ class FeedbackResponse(BaseModel):
     summary: str
     strengths: str
     improvements: str
+
+class InterviewHistoryItem(BaseModel):
+    interview_id: str
+    status: str
+    category: str
+    level: str
+    duration_minutes: int
+    created_at: str
+    rating: int | None = None

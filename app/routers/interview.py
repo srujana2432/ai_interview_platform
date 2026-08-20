@@ -190,6 +190,34 @@ def get_interview_summary(
     )
 
 
+@router.get("/history/all", response_model=list[schemas.InterviewHistoryItem])
+def get_interview_history(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """List all past interviews for the current user, newest first - powers the dashboard."""
+    interviews = (
+        db.query(models.Interview)
+        .filter(models.Interview.user_id == current_user.id)
+        .order_by(models.Interview.created_at.desc())
+        .all()
+    )
+    result = []
+    for interview in interviews:
+        result.append(
+            schemas.InterviewHistoryItem(
+                interview_id=interview.id,
+                status=interview.status.value,
+                category=interview.category,
+                level=interview.level,
+                duration_minutes=interview.duration_minutes,
+                created_at=interview.created_at.isoformat(),
+                rating=interview.feedback.rating if interview.feedback else None,
+            )
+        )
+    return result
+
+
 @router.get("/{interview_id}/feedback", response_model=schemas.FeedbackResponse)
 def get_feedback(
     interview_id: str,
