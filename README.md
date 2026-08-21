@@ -1,64 +1,105 @@
-# Testing the AI Interview Platform Backend
+AI Interview Platform
 
-Three ways to test, from easiest to most thorough. Your backend must be running first:
+An AI-powered mock interview platform. A candidate registers, verifies via OTP, picks a job category and experience level, selects skills (or uploads a resume), then goes through a live, timed, AI-conducted mock interview with camera + voice — including coding questions — and gets feedback with a star rating afterward.
 
-```bash
-cd ai-interview-backend
-venv\Scripts\activate          # or: source venv/bin/activate (Mac/Linux)
+ai_interview_platform/
+├── app/            ← Backend (FastAPI + PostgreSQL)
+├── frontend/        ← Frontend (React + Vite)
+├── requirements.txt ← Backend Python dependencies
+└── README.md        ← this file
+1. Prerequisites
+Tool	Used for	Check you have it
+Python 3.11+	Backend	python --version
+PostgreSQL	Database	psql --version
+Node.js 18+	Frontend	node --version
+2. Backend setup
+powershell
+cd ai_interview_platform
+python -m venv venv
+venv\Scripts\activate          # Mac/Linux: source venv/bin/activate
+pip install -r requirements.txt
+Configure .env
+
+Create a .env file in the project root (same folder as requirements.txt):
+
+DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/ai_interview_db
+JWT_SECRET_KEY=change-this-to-a-long-random-string
+
+Make sure the database exists first:
+
+powershell
+psql -U postgres -c "CREATE DATABASE ai_interview_db;"
+Run it
+powershell
 uvicorn app.main:app --reload --port 8000
-```
 
-## Option 1: Swagger UI (easiest, no setup, in your browser)
+Tables are created automatically on first run — no manual migration needed. Visit http://localhost:8000/docs to see and test every endpoint interactively.
 
-Open **http://localhost:8000/docs**
+Email / OTP
 
-Every endpoint is listed and clickable. Order matters (each step needs the previous
-one's output):
+By default, no SMTP is configured, so OTP codes print to this terminal window instead of being emailed — this lets you test the whole app with zero setup. Look for:
 
-1. `POST /auth/register` → click "Try it out", fill in a `@gmail.com` email, Execute
-2. Check your **uvicorn terminal window** — the OTP is printed there (dev mode, no real email sent unless you configured SMTP)
-3. `POST /auth/verify-otp` → paste the email + OTP → Execute → copy the `access_token` from the response
-4. Click the **🔒 Authorize** button at the top of the page → paste the token → Authorize
-   (now every subsequent request in the docs UI automatically includes it)
-5. `POST /profile/category-experience` → pick a category, e.g. `python_developer`, years e.g. `2`
-6. `GET /skills/taxonomy` → see the skill checklist for that category
-7. `POST /skills/manual` → pick a few skills from what you saw
-8. `POST /interview/create` → duration `15`, avatar `girl` or `boy` → copy the `interview_id` and the `question_id` from the response
-9. `POST /interview/{interview_id}/answer` → paste the `question_id`, write any `transcript_text` → repeat with each new `question_id` you get back
-10. `POST /interview/{interview_id}/end` → see your feedback (rating, summary, strengths, improvements)
-11. `GET /interview/history/all` → see it listed on your "dashboard"
+[DEV MODE] OTP email to you@gmail.com
+OTP CODE: 482197
 
-## Option 2: Automated Python script (fastest, one command)
+To send real emails instead, add to .env (using a Gmail App Password):
 
-```bash
-pip install requests
-python test_backend.py
-```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=youraddress@gmail.com
+SMTP_PASSWORD=your-16-char-app-password
+SMTP_FROM=youraddress@gmail.com
+Optional: real AI question generation
 
-This runs the entire flow above automatically — register, OTP verify, login, profile,
-skills, a full interview (including a coding question), feedback, and dashboard history
-— with pass/fail checks printed at each step. It'll pause once and ask you to paste the
-OTP from your server terminal (since real OTP delivery needs SMTP configured).
+Without any extra setup, the interview engine uses a built-in offline question bank (category + experience aware, no repeats). For genuinely dynamic, context-aware questions generated live by Claude, add to .env:
 
-Edit `BASE_URL` at the top of the script if your backend isn't on `localhost:8000`.
+ANTHROPIC_API_KEY=your-key-here
+3. Frontend setup
 
-## Option 3: Postman collection (if you prefer a GUI + saved requests)
+Open a second terminal (keep the backend running in the first one):
 
-Import `AI_Interview_Platform.postman_collection.json` into Postman
-(File → Import). It's pre-organized into Auth → Onboarding → Interview folders, with
-a `token` variable that auto-fills after you run "Verify OTP" or "Login" — you won't
-need to manually copy the token between requests. You will still need to manually copy
-`question_id` values from responses into the next request's body, same as in Swagger.
+powershell
+cd ai_interview_platform\frontend
+npm install
+copy .env.example .env
+npm run dev
 
-## What "working correctly" looks like
+Visit http://localhost:5173 — use Google Chrome (the interview room uses the browser's built-in speech recognition/synthesis, which Chrome supports best).
 
-- Non-`@gmail.com` emails get rejected at registration
-- Wrong OTP is rejected; correct OTP returns a token
-- 2 years experience → `"level": "junior"` (0 → fresher, 1-3 → junior, 4+ → senior)
-- Every interview question is different from the last (no repeats in one session)
-- After a few verbal answers, one coding question appears (never more than one)
-- `POST .../end` always returns a rating out of 5 with written feedback
-- `GET /interview/history/all` shows every interview you've done, newest first
+If your backend isn't on localhost:8000, edit frontend/.env:
 
-If anything doesn't match this, that's a bug — tell me what you did and what happened
-instead, and I'll fix it.
+VITE_API_BASE_URL=http://localhost:8000
+4. Testing the backend independently
+
+A test kit (Python script + Postman collection) is available separately for exercising every endpoint without the frontend — ask if you'd like it re-shared.
+
+Quick manual check: http://localhost:8000/docs → Register → copy OTP from the backend terminal → Verify → Authorize (paste the token) → try any endpoint.
+
+5. What each part does
+Backend (app/)
+Module	Responsibility
+routers/auth.py	Register, OTP verify, login (password + OTP-based)
+routers/profile.py	Category selection, experience → level mapping
+routers/skills.py	Skill taxonomy, manual skill selection, resume upload+parsing
+routers/interview.py	The live interview loop, coding questions, feedback, history
+question_engine.py	Generates each next question (LLM mode or offline fallback)
+models.py	Database tables (SQLAlchemy)
+schemas.py	Request/response validation (Pydantic)
+Frontend (frontend/src/)
+Folder	Responsibility
+pages/	Register, Login, Onboarding, Skills, Interview Setup/Room, Dashboard, Result
+api/client.js	All calls to the backend
+hooks/useSpeech.js	AI voice (text-to-speech) + candidate voice capture (speech-to-text)
+hooks/useCameraRecorder.js	Camera preview + local video recording
+context/AuthContext.jsx	Stores the login token
+6. Known limitations (not yet built)
+Video recordings stay in the browser as a local download — not yet uploaded to cloud storage (needs a new backend upload endpoint).
+Coding answers are stored and AI-reviewed, but not actually executed against test cases (needs a sandbox like Judge0/Piston).
+AI avatar is a stylized animated orb, not a rendered talking face (a real one needs a paid third-party service like D-ID/HeyGen).
+7. Troubleshooting
+Problem	Fix
+Could not connect to http://localhost:8000	Backend isn't running — start it in its own terminal and leave that window open
+node/npm not recognized	Node.js isn't installed or isn't in PATH — reinstall from nodejs.org, then open a new terminal
+OTP doesn't arrive by email	Expected without SMTP configured — check the backend terminal window for OTP CODE: ...
+psql: could not connect to server	PostgreSQL isn't running — start the PostgreSQL service
+404 on /interview/history/all	Your app/routers/interview.py is missing that endpoint — make sure you're on the latest code

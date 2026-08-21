@@ -1,12 +1,27 @@
-fastapi==0.115.0
-uvicorn[standard]==0.30.6
-sqlalchemy==2.0.35
-pydantic[email]==2.9.2
-bcrypt==4.2.0
-python-jose[cryptography]==3.3.0
-python-dotenv==1.0.1
-python-multipart==0.0.9
-pdfplumber==0.11.4
-python-docx==1.1.2
-psycopg2-binary==2.9.10
-anthropic==0.39.0
+
+# --- Web framework & server ---
+fastapi==0.115.0            # the API framework itself
+uvicorn[standard]==0.30.6   # ASGI server that runs the FastAPI app
+
+# --- Database ---
+sqlalchemy==2.0.35          # ORM - defines/queries tables (users, interviews, etc.)
+psycopg2-binary==2.9.10     # PostgreSQL driver used by SQLAlchemy
+
+# --- Data validation ---
+pydantic[email]==2.9.2      # request/response schemas + email format validation
+
+# --- Auth ---
+bcrypt==4.2.0                     # password hashing
+python-jose[cryptography]==3.3.0  # JWT create/verify (login tokens)
+python-multipart==0.0.9           # required for file uploads (resume) & form data
+
+# --- Config ---
+python-dotenv==1.0.1        # loads DATABASE_URL, JWT_SECRET_KEY etc. from .env
+
+# --- Resume parsing (Onboarding module) ---
+pdfplumber==0.11.4           # extracts text from uploaded .pdf resumes
+python-docx==1.1.2           # extracts text from uploaded .docx resumes
+
+# --- AI interviewer (Interview Engine) ---
+anthropic==0.39.0            # Claude API client - only used if ANTHROPIC_API_KEY is set;
+                              # the app works fully without it via an offline fallback
